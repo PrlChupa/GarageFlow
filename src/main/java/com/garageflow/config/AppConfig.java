@@ -1,23 +1,11 @@
 package com.garageflow.config;
-
 import java.nio.file.Path;
 import java.time.LocalTime;
-
-/** Application wide constants. Change these to adapt the system to another workshop. */
 public final class AppConfig {
     public static final String APP_NAME = "GarageFlow Auto Service Management System";
     public static final String CURRENCY_SYMBOL = "$";
     public static final LocalTime OPENING_TIME = LocalTime.of(8, 0);
     public static final LocalTime CLOSING_TIME = LocalTime.of(19, 0);
-    /**
-     * Folder for the database and log. It does not depend on the directory the app is started from:
-     * <ul>
-     *   <li>system property {@code garageflow.home} wins if set;</li>
-     *   <li>when running from a JAR the folder is {@code data} next to the JAR (or next to the project
-     *       folder when the JAR sits in {@code target}, so that {@code mvn clean} never deletes user data);</li>
-     *   <li>otherwise (IDE) {@code data} under the current directory.</li>
-     * </ul>
-     */
     public static final Path DATA_DIR = resolveDataDir();
     public static final Path DATABASE_FILE = DATA_DIR.resolve("garageflow.db");
     public static final Path LOG_FILE = DATA_DIR.resolve("garageflow.log");
