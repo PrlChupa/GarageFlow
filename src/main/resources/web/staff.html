@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GarageFlow — заказы (сотрудники)</title>
+<style>
+:root{--bg:#0f141a;--card:#18202a;--ink:#e8eef5;--muted:#93a1b1;--line:#2a3542;--accent:#5b9dff;--ok:#3ec27d;--warn:#f0a63a;--bad:#ff6b87}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+h1{font-size:21px;margin:0}.muted{color:var(--muted)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:5px 14px;cursor:pointer;font:inherit}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.chip b{margin-left:6px}
+input,select,button{font:inherit;color:var(--ink)}
+input[type=search]{padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);min-width:240px}
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;overflow:auto}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--muted);font-weight:600}
+td:first-child{white-space:nowrap}tbody tr{cursor:pointer}tbody tr:hover,tbody tr.sel{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:600;color:#fff;background:var(--accent);white-space:nowrap}
+.badge.COMPLETED{background:var(--ok)}.badge.WAITING_FOR_PARTS{background:var(--warn)}.badge.CANCELLED{background:var(--bad)}.badge.NEW{background:#7a8795}
+h2{margin:0 0 8px;font-size:18px}h3{margin:16px 0 6px;font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:8px 0}dt{color:var(--muted)}dd{margin:0}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.actions button{padding:7px 14px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+.actions button.danger{background:none;border-color:var(--bad);color:var(--bad)}
+.actions button:disabled{opacity:.5}
+.msg{margin-top:10px;padding:8px 10px;border-radius:8px;font-size:14px}
+.msg.err{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad)}
+.msg.ok{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.r{text-align:right}.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>GarageFlow · Заказы</h1>
+<div><input type="search" id="q" placeholder="Поиск: номер, клиент, авто, мастер…"> <span class="muted" id="upd"></span></div></header>
+<div class="chips" id="chips"></div>
+<div class="grid">
+  <div class="card"><table><thead><tr><th>№ заказа</th><th>Стадия</th><th>Клиент</th><th>Авто</th><th>Мастер</th><th class="r">Сумма</th></tr></thead><tbody id="rows"></tbody></table>
+  <p class="muted hidden" id="empty">Ничего не найдено.</p></div>
+  <div class="card" id="detail"><p class="muted">Выберите заказ в списке.</p></div>
+</div>
+</div>
+<script>
+const ST={NEW:"Принят",DIAGNOSIS:"Диагностика",WAITING_FOR_PARTS:"Ждём запчасти",IN_PROGRESS:"В работе",COMPLETED:"Готов",CANCELLED:"Отменён"};
+const PAY={UNPAID:"не оплачен",PARTIALLY_PAID:"частично",PAID:"оплачен"};
+const $=id=>document.getElementById(id);
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+const fmt=s=>s?String(s).replace("T"," ").slice(0,16):"—";
+const money=(c,v)=>c+Number(v).toFixed(2);
+let filter="",selected=null,timer=null;
+
+async function api(path,opts){
+ const r=await fetch(path,opts);let b=null;try{b=await r.json()}catch(e){}
+ if(!r.ok)throw new Error((b&&b.error)||("HTTP "+r.status));return b;
+}
+async function load(){
+ try{
+  const p=new URLSearchParams();if(filter)p.set("status",filter);if($("q").value.trim())p.set("q",$("q").value.trim());
+  const d=await api("/api/staff/orders?"+p);
+  drawChips(d.counts);drawRows(d.orders);
+  $("upd").textContent="● авто-обновление 5 с · "+new Date().toLocaleTimeString();
+ }catch(e){$("upd").textContent="ошибка: "+e.message}
+}
+function drawChips(c){
+ const box=$("chips");box.replaceChildren();
+ const all=Object.values(c).reduce((a,b)=>a+b,0);
+ [["","Все",all],...Object.keys(ST).map(k=>[k,ST[k],c[k]||0])].forEach(([k,l,n])=>{
+  const b=el("button",l,"chip"+(filter===k?" on":""));b.append(el("b",n));
+  b.onclick=()=>{filter=k;load()};box.appendChild(b)});
+}
+function drawRows(list){
+ const tb=$("rows");tb.replaceChildren();$("empty").classList.toggle("hidden",list.length>0);
+ list.forEach(o=>{
+  const tr=el("tr",null,o.orderNumber===selected?"sel":"");
+  const s=el("td");s.appendChild(el("span",ST[o.status],"badge "+o.status));
+  tr.append(el("td",o.orderNumber),s,el("td",o.customer),el("td",o.vehicle),el("td",o.mechanic||"—"),el("td",money(o.currency,o.total),"r"));
+  tr.onclick=()=>open(o.orderNumber);tb.appendChild(tr);
+ });
+}
+async function open(n,msg){
+ selected=n;
+ try{show(await api("/api/staff/orders/"+encodeURIComponent(n)),msg)}catch(e){$("detail").replaceChildren(el("p",e.message,"msg err"))}
+ load();
+}
+function show(o,msg){
+ const d=$("detail");d.replaceChildren();
+ d.append(el("h2",o.orderNumber),el("span",ST[o.status],"badge "+o.status));
+ const dl=el("dl");
+ [["Клиент",o.customer+" · "+(o.customerPhone||"")],["Авто",o.vehicle],["Мастер",o.mechanic||"не назначен"],["Проблема",o.problem],
+  ["Диагноз",o.diagnosis||"—"],["Создан",fmt(o.createdAt)],["План",o.plannedDate||"—"],["Завершён",fmt(o.completedAt)],
+  ["Сумма",money(o.currency,o.total)],["Оплачено",money(o.currency,o.paid)+" ("+PAY[o.paymentStatus]+")"],["Остаток",money(o.currency,o.balance)]]
+  .forEach(([k,v])=>dl.append(el("dt",k),el("dd",v)));
+ d.appendChild(dl);
+ d.appendChild(el("h3","Сменить стадию"));
+ const a=el("div",null,"actions");
+ if(!o.allowedStatuses.length)a.appendChild(el("span","Для этого заказа переходов нет.","muted"));
+ o.allowedStatuses.forEach(s=>{
+  const b=el("button",ST[s],s==="CANCELLED"?"danger":"");
+  b.onclick=async()=>{
+   if(s==="CANCELLED"&&!confirm("Отменить заказ "+o.orderNumber+"? Запчасти вернутся на склад."))return;
+   a.querySelectorAll("button").forEach(x=>x.disabled=true);
+   try{
+    const r=await api("/api/staff/orders/"+encodeURIComponent(o.orderNumber)+"/status",{method:"POST",
+     headers:{"Content-Type":"application/x-www-form-urlencoded","X-Requested-With":"GarageFlow"},body:"status="+encodeURIComponent(s)});
+    show(r,["ok","Стадия изменена: "+ST[s]]);load();
+   }catch(e){show(o,["err",e.message])}
+  };a.appendChild(b)});
+ d.appendChild(a);
+ if(msg)d.appendChild(el("div",msg[1],"msg "+msg[0]));
+ d.appendChild(el("h3","История стадий"));
+ const h=el("dl");o.history.forEach(x=>h.append(el("dt",fmt(x.at)),el("dd",ST[x.status]||x.status)));d.appendChild(h);
+ d.appendChild(el("h3","Работы и запчасти"));
+ if(!o.lines.length)d.appendChild(el("p","Нет позиций.","muted"));
+ else{const t=el("table");o.lines.forEach(l=>{const r=el("tr");r.append(el("td",l.description),el("td","×"+l.quantity),el("td",money(o.currency,l.total),"r"));t.appendChild(r)});d.appendChild(t)}
+ if(o.payments.length){d.appendChild(el("h3","Платежи"));const p=el("dl");
+  o.payments.forEach(x=>p.append(el("dt",fmt(x.paidAt)),el("dd",money(o.currency,x.amount)+" · "+x.method)));d.appendChild(p)}
+}
+$("q").addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(load,250)});
+// Auto-refresh every 5 seconds: the list, the counters and the open order (if no button is being pressed).
+const REFRESH_MS=5000;
+async function tick(){
+ if(document.hidden)return;
+ await load();
+ if(selected&&!$("detail").querySelector("button:disabled")){
+  try{const o=await api("/api/staff/orders/"+encodeURIComponent(selected));
+   const msg=$("detail").querySelector(".msg");show(o,msg?[msg.classList.contains("err")?"err":"ok",msg.textContent]:null)}catch(e){}
+ }
+}
+load();setInterval(tick,REFRESH_MS);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)tick()});
+</script>
+</body>
+</html>

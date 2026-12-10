@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GarageFlow — статус заказа</title>
+<style>
+:root{--bg:#0f141a;--card:#18202a;--ink:#e8eef5;--muted:#93a1b1;--line:#2a3542;--accent:#5b9dff;--ok:#3ec27d;--warn:#f0a63a;--bad:#ff6b87}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+header{display:flex;justify-content:space-between;align-items:center;margin:8px 0 20px}
+h1{font-size:22px;margin:0}
+.lang button{background:none;border:1px solid var(--line);color:var(--muted);border-radius:6px;padding:4px 10px;cursor:pointer}
+.lang button.on{color:var(--ink);border-color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+label{display:block;font-size:14px;color:var(--muted);margin:0 0 4px}
+input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:520px){.row{grid-template-columns:1fr}}
+button.go{margin-top:14px;width:100%;padding:12px;border:0;border-radius:8px;background:var(--accent);color:#fff;font:600 16px system-ui,sans-serif;cursor:pointer}
+button.go:disabled{opacity:.6}
+.err{color:var(--bad);margin-top:12px}
+.hint{color:var(--muted);font-size:13px;margin-top:10px}
+.num{font-size:20px;font-weight:700}
+.badge{display:inline-block;padding:3px 12px;border-radius:99px;font-weight:600;font-size:14px;color:#fff;background:var(--accent)}
+.badge.COMPLETED{background:var(--ok)}.badge.WAITING_FOR_PARTS{background:var(--warn)}.badge.CANCELLED{background:var(--bad)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.steps{display:flex;margin:22px 0 6px;padding:0;list-style:none}
+.steps li{flex:1;text-align:center;font-size:13px;color:var(--muted);position:relative;padding-top:26px}
+.steps li::before{content:"";position:absolute;top:6px;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--line);z-index:1}
+.steps li::after{content:"";position:absolute;top:12px;left:-50%;width:100%;height:2px;background:var(--line)}
+.steps li:first-child::after{display:none}
+.steps li.done{color:var(--ink)}.steps li.done::before,.steps li.done::after{background:var(--ok)}
+.steps li.now{color:var(--ink);font-weight:700}.steps li.now::before{background:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 25%,transparent)}
+.steps li.now.WAITING_FOR_PARTS::before{background:var(--warn)}
+.steps li.now::after{background:var(--ok)}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:14px 0 0}
+dt{color:var(--muted)}dd{margin:0}
+h2{font-size:16px;margin:0 0 10px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+td.r,th.r{text-align:right}
+caption{text-align:left;color:var(--muted)}
+.hist{list-style:none;margin:0;padding:0;font-size:14px}.hist li{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line)}
+.muted{color:var(--muted)}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1 id="t_title"></h1><div class="lang"><button data-l="ru">RU</button> <button data-l="en">EN</button></div></header>
+
+<form class="card" id="form" autocomplete="off">
+  <div class="row">
+    <div><label for="order" id="t_order"></label><input id="order" name="order" placeholder="RO-2026-0001" required maxlength="30"></div>
+    <div><label for="phone" id="t_phone"></label><input id="phone" name="phone" inputmode="numeric" placeholder="1234" required maxlength="20"></div>
+  </div>
+  <button class="go" id="btn" type="submit"></button>
+  <div class="err hidden" id="err" role="alert"></div>
+  <div class="hint" id="t_hint"></div>
+</form>
+
+<div id="result" class="hidden">
+  <div class="card">
+    <div class="top"><span class="num" id="r_num"></span><span class="badge" id="r_badge"></span></div>
+    <div class="muted" id="upd" style="font-size:13px;margin-top:4px"></div>
+    <ol class="steps" id="steps"></ol>
+    <dl id="info"></dl>
+  </div>
+  <div class="card"><h2 id="t_hist"></h2><ul class="hist" id="hist"></ul></div>
+  <div class="card"><h2 id="t_work"></h2><table id="lines"></table><dl id="money"></dl></div>
+</div>
+</div>
+<script>
+const I18N={
+ ru:{title:"Статус заказа",order:"Номер заказа",phone:"Последние 4 цифры телефона",btn:"Показать",busy:"Ищем…",
+  hint:"Номер заказа указан в вашей квитанции. Телефон — тот, что вы оставили при приёме автомобиля.",
+  hist:"История стадий",work:"Работы и запчасти",vehicle:"Автомобиль",problem:"Заявленная проблема",mechanic:"Мастер",
+  created:"Принят",planned:"Плановая дата",done:"Завершён",total:"Итого",paid:"Оплачено",balance:"К оплате",
+  desc:"Позиция",qty:"Кол-во",sum:"Сумма",none:"Пока нет позиций.",neterr:"Не удалось связаться с сервером.",upd:"Обновляется автоматически ·",
+  st:{NEW:"Принят",DIAGNOSIS:"Диагностика",WAITING_FOR_PARTS:"Ждём запчасти",IN_PROGRESS:"В работе",COMPLETED:"Готов",CANCELLED:"Отменён"},
+  pay:{UNPAID:"не оплачен",PARTIALLY_PAID:"оплачен частично",PAID:"оплачен"}},
+ en:{title:"Order status",order:"Order number",phone:"Last 4 digits of your phone",btn:"Show",busy:"Searching…",
+  hint:"The order number is on your receipt. Use the phone number you gave when you dropped the car off.",
+  hist:"Stage history",work:"Work and parts",vehicle:"Vehicle",problem:"Reported problem",mechanic:"Mechanic",
+  created:"Received",planned:"Planned date",done:"Completed",total:"Total",paid:"Paid",balance:"Balance due",
+  desc:"Item",qty:"Qty",sum:"Amount",none:"No items yet.",neterr:"Cannot reach the server.",upd:"Updates automatically ·",
+  st:{NEW:"Received",DIAGNOSIS:"Diagnosis",WAITING_FOR_PARTS:"Waiting for parts",IN_PROGRESS:"In progress",COMPLETED:"Ready",CANCELLED:"Cancelled"},
+  pay:{UNPAID:"unpaid",PARTIALLY_PAID:"partially paid",PAID:"paid"}}
+};
+let lang=(()=>{try{return localStorage.getItem("gf-lang")}catch(e){return null}})()||((navigator.language||"").startsWith("ru")?"ru":"en");
+let last=null;
+const $=id=>document.getElementById(id);
+const T=()=>I18N[lang];
+const fmt=s=>s?String(s).replace("T"," ").slice(0,16):"—";
+const day=s=>s?String(s).slice(0,10):"—";
+const money=(c,v)=>c+Number(v).toFixed(2);
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+
+function applyStatic(){
+ const t=T();document.documentElement.lang=lang;document.title="GarageFlow — "+t.title;
+ $("t_title").textContent="GarageFlow · "+t.title;$("t_order").textContent=t.order;$("t_phone").textContent=t.phone;
+ $("btn").textContent=t.btn;$("t_hint").textContent=t.hint;$("t_hist").textContent=t.hist;$("t_work").textContent=t.work;
+ document.querySelectorAll(".lang button").forEach(b=>b.classList.toggle("on",b.dataset.l===lang));
+ if(last)render(last);
+}
+function render(o){
+ last=o;const t=T();
+ $("r_num").textContent=o.orderNumber;
+ const b=$("r_badge");b.textContent=t.st[o.status]||o.status;b.className="badge "+o.status;
+ const seen=new Set(o.history.map(h=>h.status));
+ const stages=["NEW","DIAGNOSIS","IN_PROGRESS","COMPLETED"];
+ if(o.status==="WAITING_FOR_PARTS"||seen.has("WAITING_FOR_PARTS"))stages.splice(2,0,"WAITING_FOR_PARTS");
+ const steps=$("steps");steps.replaceChildren();
+ if(o.status==="CANCELLED"){steps.classList.add("hidden")}else{
+  steps.classList.remove("hidden");
+  const idx=stages.indexOf(o.status);
+  stages.forEach((s,i)=>{const li=el("li",t.st[s]);
+   if(o.status==="COMPLETED"||i<idx)li.className="done";
+   else if(i===idx)li.className="now "+s;
+   steps.appendChild(li)});
+ }
+ const info=$("info");info.replaceChildren();
+ [[t.vehicle,o.vehicle],[t.problem,o.problem],[t.mechanic,o.mechanic||"—"],[t.created,fmt(o.createdAt)],
+  [t.planned,day(o.plannedDate)],[t.done,o.completedAt?fmt(o.completedAt):"—"]].forEach(([k,v])=>{info.append(el("dt",k),el("dd",v))});
+ const h=$("hist");h.replaceChildren();
+ o.history.forEach(x=>{const li=el("li");li.append(el("span",t.st[x.status]||x.status),el("span",fmt(x.at),"muted"));h.appendChild(li)});
+ const tb=$("lines");tb.replaceChildren();
+ if(!o.lines.length){tb.appendChild(el("caption",t.none))}else{
+  const head=el("tr");head.append(el("th",t.desc),el("th",t.qty,"r"),el("th",t.sum,"r"));tb.appendChild(head);
+  o.lines.forEach(l=>{const r=el("tr");r.append(el("td",l.description),el("td",l.quantity,"r"),el("td",money(o.currency,l.total),"r"));tb.appendChild(r)});
+ }
+ const m=$("money");m.replaceChildren();
+ [[t.total,money(o.currency,o.total)],[t.paid,money(o.currency,o.paid)+" ("+t.pay[o.paymentStatus]+")"],[t.balance,money(o.currency,o.balance)]]
+  .forEach(([k,v])=>m.append(el("dt",k),el("dd",v)));
+ $("result").classList.remove("hidden");
+}
+$("form").addEventListener("submit",async e=>{
+ e.preventDefault();tracked=null;const t=T(),err=$("err");err.classList.add("hidden");$("result").classList.add("hidden");last=null;
+ $("btn").disabled=true;$("btn").textContent=t.busy;
+ try{
+  const q=new URLSearchParams({order:$("order").value.trim(),phone:$("phone").value.trim()});
+  const r=await fetch("/api/track?"+q);const body=await r.json();
+  if(!r.ok){err.textContent=body.error||"Error";err.classList.remove("hidden")}else{tracked=q.toString();render(body)}
+ }catch(x){err.textContent=t.neterr;err.classList.remove("hidden")}
+ finally{$("btn").disabled=false;$("btn").textContent=T().btn}
+});
+document.querySelectorAll(".lang button").forEach(b=>b.addEventListener("click",()=>{lang=b.dataset.l;try{localStorage.setItem("gf-lang",lang)}catch(e){}applyStatic()}));
+const pre=new URLSearchParams(location.search);if(pre.get("order"))$("order").value=pre.get("order");
+// Auto-refresh the shown order every 10 seconds so the customer sees the stage change without reloading.
+let tracked=null;
+setInterval(async()=>{
+ if(!tracked||document.hidden)return;
+ try{const r=await fetch("/api/track?"+tracked);if(r.ok){render(await r.json());$("upd").textContent=T().upd+" "+new Date().toLocaleTimeString()}}catch(e){}
+},10000);
+applyStatic();
+</script>
+</body>
+</html>
