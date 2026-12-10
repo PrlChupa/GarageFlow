@@ -38,3 +38,12 @@ The preset lists are in `src/main/java/com/garageflow/util/Presets.java` — add
 
 The database, log and web server password are created in the `data` folder next to the project. Delete `data/garageflow.db` to start
 over with fresh demo data.
+
+## Team Contribution
+
+| Member | GitHub | Contribution |
+|---|---|---|
+| PrlChupa | [@PrlChupa](https://github.com/PrlChupa) | Project setup (Maven build, launch scripts), configuration and SQLite database layer, main window and application panels, README |
+| Dmitriydyo | [@Dmitriydyo](https://github.com/Dmitriydyo) | Domain model and enums, repository interfaces and JDBC implementations, utility classes |
+| Stas484 | [@Stas484](https://github.com/Stas484) | Custom exceptions, payment methods, entity dialogs, web server with customer and staff pages |
+| ShioNoki | [@ShioNoki](https://github.com/ShioNoki) | Business services, report generation and exporters, reusable Swing UI components |
