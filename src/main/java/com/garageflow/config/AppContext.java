@@ -1,5 +1,4 @@
 package com.garageflow.config;
-
 import com.garageflow.database.DatabaseInitializer;
 import com.garageflow.database.DatabaseMaintenance;
 import com.garageflow.database.DatabaseManager;
@@ -27,8 +26,6 @@ import com.garageflow.service.VehicleService;
 import com.garageflow.server.ServerConfig;
 import com.garageflow.server.WebServer;
 import java.time.Clock;
-
-/** Composition root: creates the repositories and services and wires them together. */
 public final class AppContext {
     private final DatabaseManager database;
     private final DatabaseInitializer initializer;
@@ -45,7 +42,6 @@ public final class AppContext {
     private final ReportService reports;
     private final DemoDataService demoData;
     private WebServer webServer;
-
     public AppContext(DatabaseConfig config, Clock clock) {
         database = new DatabaseManager(config);
         initializer = new DatabaseInitializer(database);
@@ -60,7 +56,6 @@ public final class AppContext {
         var movementRepo = new JdbcInventoryTransactionRepository(database);
         var paymentRepo = new JdbcPaymentRepository(database);
         var statisticsRepo = new JdbcStatisticsRepository(database);
-
         customers = new CustomerService(database, notifier, clock, customerRepo, vehicleRepo, orderRepo, appointmentRepo);
         vehicles = new VehicleService(database, notifier, clock, vehicleRepo, customers, orderRepo, appointmentRepo);
         employees = new EmployeeService(database, notifier, clock, employeeRepo, orderRepo);
@@ -73,34 +68,24 @@ public final class AppContext {
         demoData = new DemoDataService(database, notifier, clock, maintenance, customers, vehicles, employees,
                 catalog, inventory, orders, payments, appointments);
     }
-
-    /**
-     * Creates the schema if needed. Demo data is inserted only when the database file was just
-     * created, so it never reappears after the user deleted it.
-     */
     public void initialize(boolean seedDemoData) {
         boolean fresh = initializer.initialize();
         if (fresh && seedDemoData) {
             demoData.seedIfEmpty();
         }
     }
-
     public DatabaseManager database() {
         return database;
     }
-
     public DatabaseMaintenance maintenance() {
         return maintenance;
     }
-
     public DataChangeNotifier notifier() {
         return notifier;
     }
-
     public CustomerService customers() {
         return customers;
     }
-
     public VehicleService vehicles() {
         return vehicles;
     }
@@ -108,39 +93,30 @@ public final class AppContext {
     public EmployeeService employees() {
         return employees;
     }
-
     public ServiceCatalogService catalog() {
         return catalog;
     }
-
     public InventoryService inventory() {
         return inventory;
     }
-
     public RepairOrderService orders() {
         return orders;
     }
-
     public PaymentService payments() {
         return payments;
     }
-
     public AppointmentService appointments() {
         return appointments;
     }
-
     public ReportService reports() {
         return reports;
     }
-
-    /** The embedded web server (customer order tracking and staff dashboard); created on first use, not started. */
     public synchronized WebServer webServer() {
         if (webServer == null) {
             webServer = new WebServer(this, ServerConfig.load());
         }
         return webServer;
     }
-
     public DemoDataService demoData() {
         return demoData;
     }
