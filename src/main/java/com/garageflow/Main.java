@@ -1,5 +1,4 @@
 package com.garageflow;
-
 import com.garageflow.config.AppConfig;
 import com.garageflow.config.AppContext;
 import com.garageflow.config.DatabaseConfig;
@@ -19,18 +18,10 @@ import java.util.logging.Logger;
 import java.util.logging.SimpleFormatter;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
-
-/** Application entry point. */
 public final class Main {
     private static final Logger LOG = Logger.getLogger(Main.class.getName());
-
     private Main() {
     }
-
-    /**
-     * Usage: {@code java -jar garageflow.jar} starts the desktop app;
-     * {@code --web} also starts the web server; {@code --server} runs only the web server (no window).
-     */
     public static void main(String[] args) {
         Locale.setDefault(Locale.ENGLISH);
         List<String> flags = Arrays.asList(args);
@@ -69,8 +60,6 @@ public final class Main {
             new MainFrame(ready).setVisible(true);
         });
     }
-
-    /** Server-only mode for a workshop PC or a small server: no window, runs until stopped. */
     private static void runHeadless() {
         System.setProperty("java.awt.headless", "true");
         setUpLogging();
@@ -89,7 +78,6 @@ public final class Main {
             Thread.currentThread().interrupt();
         }
     }
-
     private static void printWebInfo(AppContext context) {
         ServerConfig cfg = ServerConfig.load();
         int port = context.webServer().port();
@@ -98,7 +86,6 @@ public final class Main {
         System.out.println("  Staff:      http://localhost:" + port + "/staff   (user: " + cfg.staffUser()
                 + ", password: " + cfg.staffPassword() + ")");
     }
-
     private static void setUpLogging() {
         try {
             Files.createDirectories(AppConfig.DATA_DIR);
