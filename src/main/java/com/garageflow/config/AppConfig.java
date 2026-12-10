@@ -9,10 +9,8 @@ public final class AppConfig {
     public static final Path DATA_DIR = resolveDataDir();
     public static final Path DATABASE_FILE = DATA_DIR.resolve("garageflow.db");
     public static final Path LOG_FILE = DATA_DIR.resolve("garageflow.log");
-
     private AppConfig() {
     }
-
     private static Path resolveDataDir() {
         String override = System.getProperty("garageflow.home");
         if (override != null && !override.isBlank()) {
@@ -31,7 +29,6 @@ public final class AppConfig {
                 }
             }
         } catch (java.net.URISyntaxException | RuntimeException e) {
-            // fall through to the current directory
         }
         return Path.of("data").toAbsolutePath().normalize();
     }
