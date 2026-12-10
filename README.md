@@ -1,40 +1,40 @@
 # GarageFlow
 
-Программа для автосервиса (Java 21, Swing + SQLite): клиенты, машины, сотрудники, заказы, запчасти, оплаты, отчёты.
-Плюс веб-сервер: клиент смотрит статус заказа, сотрудники видят и меняют стадии заказов.
+A car service management application (Java 21, Swing + SQLite): customers, vehicles, employees, repair orders, parts, payments and reports.
+It also includes a web server: customers can check their order status, and staff can view orders and change their stages.
 
-## Запуск (Windows)
+## Running (Windows)
 
-Нужен только **JDK 21** (`winget install EclipseAdoptium.Temurin.21.JDK`). Maven скачается сам при первой сборке.
+Only **JDK 21** is required (`winget install EclipseAdoptium.Temurin.21.JDK`). Maven is downloaded automatically on the first build.
 
-| Файл | Что делает |
+| File | What it does |
 |---|---|
-| `run.bat` | Запуск программы (при первом запуске сам собирает; `run.bat rebuild` — пересобрать) |
-| `build.bat` | Только сборка `target\garageflow.jar` |
-| `server.bat` | Только веб-сервер, без окна |
+| `run.bat` | Starts the application (builds it on the first run; `run.bat rebuild` forces a rebuild) |
+| `build.bat` | Only builds `target\garageflow.jar` |
+| `server.bat` | Runs only the web server, without the window |
 
-Linux/macOS: `mvn clean package`, затем `java -jar target/garageflow.jar` (или `./server.sh`).
+Linux/macOS: `mvn clean package`, then `java -jar target/garageflow.jar` (or `./server.sh`).
 
-## Веб-сервер
+## Web server
 
-* Клиенты: `http://localhost:8080/` — номер заказа + последние 4 цифры телефона. Открытый заказ обновляется сам каждые **10 секунд**.
-* Сотрудники: `http://localhost:8080/staff` — логин `admin`, пароль выводится в консоли при запуске и хранится в `data/server.properties`.
-  Список, счётчики и открытый заказ обновляются каждые **5 секунд**.
-* Порт и пароль можно задать: `GARAGEFLOW_PORT=8080`, `GARAGEFLOW_PASSWORD=...`.
+* Customers: `http://localhost:8080/` — order number + last 4 digits of the phone number. An open order refreshes automatically every **10 seconds**.
+* Staff: `http://localhost:8080/staff` — login `admin`; the password is printed to the console on startup and stored in `data/server.properties`.
+  The list, counters and open order refresh every **5 seconds**.
+* The port and password can be set with: `GARAGEFLOW_PORT=8080`, `GARAGEFLOW_PASSWORD=...`.
 
-В программе (окно) страницы «Repair Orders» и «Dashboard» тоже обновляются каждые 5 секунд, поэтому изменения, сделанные через веб, видны сразу.
+In the desktop application, the "Repair Orders" and "Dashboard" pages also refresh every 5 seconds, so changes made through the web are visible right away.
 
-## Быстрое заполнение форм
+## Quick form filling
 
-* **Сотрудник**: имя, должность и специализация — выпадающие списки с поиском (начните печатать). Кнопки «Random» у имени и телефона,
-  «Fill randomly» заполняет всю форму. Email подставляется по имени. Список должностей меняется в зависимости от роли (механик / менеджер).
-* **Машина**: марка и модель — списки с поиском (25 марок, модели подстраиваются под марку, тип машины выставляется сам).
-  «Random car» — случайная машина, кнопки «Random» у номера и VIN.
-* **Заказ**: у поля «Mechanic» есть кнопка «Random» — случайный свободный механик.
+* **Employee**: name, position and specialization are searchable drop-down lists (start typing). "Random" buttons next to the name and phone,
+  and "Fill randomly" fills in the whole form. The email is generated from the name. The list of positions depends on the role (mechanic / manager).
+* **Vehicle**: make and model are searchable lists (25 makes; models adapt to the selected make, and the vehicle type is set automatically).
+  "Random car" picks a random vehicle; "Random" buttons next to the plate number and VIN.
+* **Repair order**: the "Mechanic" field has a "Random" button that picks a random available mechanic.
 
-Готовые списки лежат в `src/main/java/com/garageflow/util/Presets.java` — добавляйте туда свои имена, должности и модели.
+The preset lists are in `src/main/java/com/garageflow/util/Presets.java` — add your own names, positions and models there.
 
-## Данные
+## Data
 
-База, лог и пароль веб-сервера создаются в папке `data` рядом с проектом. Удалите `data/garageflow.db`, чтобы начать
-с чистыми демо-данными.
+The database, log and web server password are created in the `data` folder next to the project. Delete `data/garageflow.db` to start
+over with fresh demo data.
